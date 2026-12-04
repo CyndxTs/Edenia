@@ -9,7 +9,7 @@ export const PRESETS: Record<string, Partial<S>> = {
   Papel: { bg1: "#fdf6e3", bg2: "#f4e9d0", acc: "#b5532a", acc2: "#3b6e8f", card: "#fffaf0", txt: "#2b2118", font: "Fraunces", border: "dashed" },
   Terminal: { bg1: "#000000", bg2: "#06140a", acc: "#33ff66", acc2: "#00b894", card: "#050d07", txt: "#b6ffc8", font: "JetBrains Mono", border: "dashed" },
 };
-export const BASE = { ang: 135, animate: false, rad: 14, ...PRESETS["Mis apps"] } as S;
+export const BASE = { ang: 135, animate: true, rad: 14, ...PRESETS["Mis apps"] } as S;
 export const FONTS = ["Sora", "Space Grotesk", "Fraunces", "JetBrains Mono", "Bungee", "Orbitron", "Righteous", "Playfair Display"];
 export const initial = (u: User): St => ({ s: BASE, secs: u.sections, projs: u.projects });
 export function loadState(u: User): St {
@@ -20,5 +20,5 @@ export const saveState = (u: User, st: St) => localStorage.setItem("pf:" + u.use
 export function applyTheme(s: S) {
   const r = document.documentElement.style;
   Object.entries({ "--bg1": s.bg1, "--bg2": s.bg2, "--ang": s.ang + "deg", "--acc": s.acc, "--acc2": s.acc2, "--card": s.card, "--txt": s.txt, "--rad": s.rad + "px", "--font": `"${s.font}"`, "--bs": s.border === "dashed" ? "dashed" : "solid" }).forEach(([k, v]) => r.setProperty(k, v));
-  document.body.classList.toggle("anim", !!s.animate);
+  document.body.classList.toggle("still", !s.animate);
 }

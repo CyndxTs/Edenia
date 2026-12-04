@@ -38,7 +38,7 @@ export default function Portfolio({ user }: { user: User }) {
     setD((o) => ({ ...o, secs: rest, projs: o.projs.map((p) => (p.section === id ? { ...p, section: rest[0].id } : p)) }));
     setDel("");
   };
-  const color = (k: "bg1" | "bg2" | "acc" | "acc2" | "card" | "txt", l: string) => <label>{l}<input type="color" value={s[k]} onChange={(e) => set(k, e.target.value)} /></label>;
+  const color = (k: "bg1" | "bg2" | "acc" | "acc2" | "card" | "txt", l: string) => <label className="field"><span>{l}</span><input type="color" value={s[k]} onChange={(e) => set(k, e.target.value)} /></label>;
 
   return (
     <>
@@ -87,22 +87,35 @@ export default function Portfolio({ user }: { user: User }) {
       </div>
       {open && (
         <div className="panel" role="dialog" aria-label="Editor">
+          <header className="phead">
+            <div><b>Editar portafolio</b><span className="mut">{dirty ? "Cambios sin guardar" : "Todo guardado"}</span></div>
+            <div className="pact">
+              <button className="ghost" disabled={!dirty} onClick={() => { setD(saved); setDel(""); }}>Descartar</button>
+              <button className="btn" disabled={!dirty} onClick={() => { saveState(user, d); setSaved(d); }}>Guardar</button>
+            </div>
+          </header>
           <div className="tabs" role="tablist">
             {(["tema", "secciones", "proyectos"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}
           </div>
           <div className="pbody">
             {tab === "tema" && (<>
-              <label>Preset<select defaultValue="" onChange={(e) => setD((o) => ({ ...o, s: { ...o.s, ...PRESETS[e.target.value], animate: !!PRESETS[e.target.value].animate } }))}>
-                <option value="" disabled>Elegir…</option>{Object.keys(PRESETS).map((k) => <option key={k}>{k}</option>)}</select></label>
-              <label>Color de una app<span>{projs.map((p) => <button key={p.id} title={p.name} aria-label={"Usar el color de " + p.name} className="sw" style={{ background: p.accent }} onClick={() => set("acc", p.accent)} />)}</span></label>
-              {color("bg1", "Fondo 1")}{color("bg2", "Fondo 2")}
-              <label>Ángulo<input type="range" min={0} max={360} value={s.ang} onChange={(e) => set("ang", +e.target.value)} /></label>
-              <label>Fondo animado<input type="checkbox" checked={s.animate} onChange={(e) => set("animate", e.target.checked)} /></label>
-              {color("acc", "Acento")}{color("acc2", "Acento 2")}{color("card", "Tarjeta")}{color("txt", "Texto")}
-              <label>Radio<input type="range" min={0} max={32} value={s.rad} onChange={(e) => set("rad", +e.target.value)} /></label>
-              <label>Borde<select value={s.border} onChange={(e) => set("border", e.target.value as S["border"])}><option value="solid">Sólido</option><option value="dashed">Punteado</option><option value="glow">Brillo</option></select></label>
-              <label>Fuente general<select value={s.font} onChange={(e) => set("font", e.target.value)}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
-              <button className="ghost" onClick={() => setD(initial(user))}>Volver a los valores originales</button>
+              <h4>Estilos listos</h4>
+              <div className="chips">{Object.entries(PRESETS).map(([k, v]) => (
+                <button key={k} className="chip" onClick={() => setD((o) => ({ ...o, s: { ...o.s, ...v, animate: v.animate ?? true } }))}>
+                  <i style={{ background: `linear-gradient(135deg,${v.acc},${v.acc2})` }} />{k}
+                </button>))}</div>
+              <label className="field"><span>Color de una de tus apps</span><span className="sws">{projs.map((p) => <button key={p.id} title={p.name} aria-label={"Usar el color de " + p.name} className="sw" style={{ background: p.accent }} onClick={() => set("acc", p.accent)} />)}</span></label>
+              <h4>Fondo</h4>
+              {color("bg1", "Color 1")}{color("bg2", "Color 2")}
+              <label className="field"><span>Ángulo</span><input type="range" min={0} max={360} value={s.ang} onChange={(e) => set("ang", +e.target.value)} /></label>
+              <label className="field"><span>Animación</span><span className="switch"><input type="checkbox" checked={s.animate} onChange={(e) => set("animate", e.target.checked)} /><i /></span></label>
+              <h4>Colores</h4>
+              {color("acc", "Acento")}{color("acc2", "Acento 2")}{color("card", "Tarjetas")}{color("txt", "Texto")}
+              <h4>Tarjetas y texto</h4>
+              <label className="field"><span>Redondeo</span><input type="range" min={0} max={32} value={s.rad} onChange={(e) => set("rad", +e.target.value)} /></label>
+              <label className="field"><span>Borde</span><select value={s.border} onChange={(e) => set("border", e.target.value as S["border"])}><option value="solid">Sólido</option><option value="dashed">Punteado</option><option value="glow">Brillo</option></select></label>
+              <label className="field"><span>Fuente general</span><select value={s.font} onChange={(e) => set("font", e.target.value)}>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
+              <button className="ghost wide" onClick={() => setD(initial(user))}>Volver a los valores originales</button>
             </>)}
             {tab === "secciones" && (<>
               {secs.map((z, i) => (
@@ -110,31 +123,26 @@ export default function Portfolio({ user }: { user: User }) {
                   <div className="r1"><input aria-label="Nombre de la sección" value={z.name} onChange={(e) => upSec(z.id, { name: e.target.value })} /><input type="color" aria-label="Color" value={z.color} onChange={(e) => upSec(z.id, { color: e.target.value })} /></div>
                   <div className="r1">
                     <select aria-label="Distribución" value={z.layout ?? "grid"} onChange={(e) => upSec(z.id, { layout: e.target.value as Layout })}>{Object.entries(LAYOUTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                    <button className="ghost" disabled={i === 0} aria-label="Subir sección" onClick={() => setSecs((x) => move(x, z.id, -1))}>Subir</button>
-                    <button className="ghost" disabled={i === secs.length - 1} aria-label="Bajar sección" onClick={() => setSecs((x) => move(x, z.id, 1))}>Bajar</button>
+                    <span><button className="ghost" disabled={i === 0} aria-label="Subir sección" onClick={() => setSecs((x) => move(x, z.id, -1))}>Subir</button>
+                    <button className="ghost" disabled={i === secs.length - 1} aria-label="Bajar sección" onClick={() => setSecs((x) => move(x, z.id, 1))}>Bajar</button></span>
                   </div>
                   {del === z.id
-                    ? <div className="r1"><span>Sus proyectos pasan a otra sección.</span><button className="danger" onClick={() => delSec(z.id)}>Eliminar</button><button className="ghost" onClick={() => setDel("")}>Cancelar</button></div>
+                    ? <div className="r1"><span className="mut">Sus proyectos pasan a otra sección.</span><span><button className="danger" onClick={() => delSec(z.id)}>Eliminar</button> <button className="ghost" onClick={() => setDel("")}>Cancelar</button></span></div>
                     : <button className="ghost" disabled={secs.length < 2} title={secs.length < 2 ? "Debe quedar al menos una sección" : ""} onClick={() => setDel(z.id)}>Eliminar sección</button>}
                 </div>
               ))}
-              <button className="btn" onClick={() => setSecs((x) => [...x, { id: "s" + Date.now(), name: "Nueva sección", color: s.acc2, layout: "grid" }])}>Crear sección</button>
+              <button className="btn wide" onClick={() => setSecs((x) => [...x, { id: "s" + Date.now(), name: "Nueva sección", color: s.acc2, layout: "grid" }])}>Crear sección</button>
             </>)}
             {tab === "proyectos" && projs.map((p) => (
               <div className="row" key={p.id}>
-                <div className="r1"><b><ProjIcon p={p} size={18} /> {p.name}</b>
+                <div className="r1"><b className="pn"><ProjIcon p={p} size={18} /> {p.name}</b>
                   <span><button className="ghost" aria-label={"Subir " + p.name} onClick={() => setProjs((x) => move(x, p.id, -1, (a, b) => a.section === b.section))}>Subir</button>
                   <button className="ghost" aria-label={"Bajar " + p.name} onClick={() => setProjs((x) => move(x, p.id, 1, (a, b) => a.section === b.section))}>Bajar</button></span></div>
-                <label>Sección<select value={p.section} onChange={(e) => upProj(p.id, { section: e.target.value })}>{secs.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
-                <label>Fuente del título<select value={p.font ?? ""} onChange={(e) => upProj(p.id, { font: e.target.value || undefined })}><option value="">Igual que el tema</option>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
-                <label>Color<input type="color" value={p.accent} onChange={(e) => upProj(p.id, { accent: e.target.value })} /></label>
+                <label className="field"><span>Sección</span><select value={p.section} onChange={(e) => upProj(p.id, { section: e.target.value })}>{secs.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
+                <label className="field"><span>Fuente del título</span><select value={p.font ?? ""} onChange={(e) => upProj(p.id, { font: e.target.value || undefined })}><option value="">Igual que el tema</option>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
+                <label className="field"><span>Color</span><input type="color" value={p.accent} onChange={(e) => upProj(p.id, { accent: e.target.value })} /></label>
               </div>
             ))}
-          </div>
-          <div className="pfoot">
-            <span className="mut">{dirty ? "Cambios sin guardar" : "Todo guardado"}</span>
-            <button className="ghost" disabled={!dirty} onClick={() => { setD(saved); setDel(""); }}>Descartar</button>
-            <button className="btn" disabled={!dirty} onClick={() => { saveState(user, d); setSaved(d); }}>Guardar</button>
           </div>
         </div>
       )}
