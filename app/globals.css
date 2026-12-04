@@ -98,3 +98,9 @@ body.still .bg i,body.still .bg::after{animation:none}
 .mk.b>div{display:grid;gap:6px}.chipsr{display:flex!important;gap:6px}.chipsr i{width:44px;height:14px;border-radius:99px;background:var(--c);opacity:.7}
 .mk.c{align-content:start}.mrow{display:flex;align-items:center;gap:10px}.trk{flex:1;height:6px;border-radius:99px;background:#fff3;display:block}.trk i{display:block;height:100%;border-radius:99px;background:var(--c)}
 .sw4{display:flex;gap:8px;margin-top:4px}.sw4 i{width:26px;height:26px;border-radius:50%}
+
+/* cerrar editor */
+.scrim{position:fixed;inset:0;z-index:8}.scrim.dim{z-index:10;background:#0008}
+.xbtn{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid #fff3;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}.xbtn:hover{border-color:var(--acc2)}
+.confirm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,90vw);padding:20px;border-radius:14px;background:var(--card);border:1px solid #fff3;z-index:11;box-shadow:0 24px 50px -12px #000c}
+.confirm p{margin:8px 0 16px}.confirm .pact{justify-content:flex-end}

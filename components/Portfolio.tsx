@@ -23,10 +23,19 @@ export default function Portfolio({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"tema" | "secciones" | "proyectos">("tema");
   const [del, setDel] = useState("");
+  const [ask, setAsk] = useState(false);
   useEffect(() => { const v = loadState(user); setSaved(v); setD(v); }, [user]);
   useEffect(() => { applyTheme(d.s); }, [d.s]);
   const { s, secs, projs } = d;
   const dirty = JSON.stringify(saved) !== JSON.stringify(d);
+  const close = () => { setOpen(false); setAsk(false); setD(saved); setDel(""); };
+  const tryClose = () => (dirty ? setAsk(true) : close());
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { if (ask) setAsk(false); else tryClose(); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
 
   const set = <K extends keyof S>(k: K, v: S[K]) => setD((o) => ({ ...o, s: { ...o.s, [k]: v } }));
   const setSecs = (f: (x: Section[]) => Section[]) => setD((o) => ({ ...o, secs: f(o.secs) }));
@@ -51,7 +60,7 @@ export default function Portfolio({ user }: { user: User }) {
           <p>{user.bio}</p>
           <div>{user.skills.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
           <p>{user.links.map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</p>
-          <button className="btn" onClick={() => setOpen(!open)}>{open ? "Cerrar editor" : "Personalizar"}</button>
+          <button className="btn" onClick={() => (open ? tryClose() : setOpen(true))}>{open ? "Cerrar editor" : "Personalizar"}</button>
         </aside>
         <main>
           {!projs.length && <p className="mut">Este usuario aún no publicó proyectos.</p>}
@@ -85,13 +94,15 @@ export default function Portfolio({ user }: { user: User }) {
           })}
         </main>
       </div>
-      {open && (
+      {open && (<>
+        <div className={"scrim" + (ask ? " dim" : "")} onClick={tryClose} />
         <div className="panel" role="dialog" aria-label="Editor">
           <header className="phead">
             <div><b>Editar portafolio</b><span className="mut">{dirty ? "Cambios sin guardar" : "Todo guardado"}</span></div>
             <div className="pact">
               <button className="ghost" disabled={!dirty} onClick={() => { setD(saved); setDel(""); }}>Descartar</button>
               <button className="btn" disabled={!dirty} onClick={() => { saveState(user, d); setSaved(d); }}>Guardar</button>
+              <button className="xbtn" aria-label="Cerrar editor" onClick={tryClose}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg></button>
             </div>
           </header>
           <div className="tabs" role="tablist">
@@ -145,7 +156,14 @@ export default function Portfolio({ user }: { user: User }) {
             ))}
           </div>
         </div>
-      )}
+        {ask && (
+          <div className="confirm" role="alertdialog" aria-label="Descartar cambios">
+            <b>¿Descartar los cambios?</b>
+            <p className="mut">Hiciste cambios que no guardaste. Si cierras ahora, se pierden.</p>
+            <div className="pact"><button className="ghost" autoFocus onClick={() => setAsk(false)}>Seguir editando</button><button className="danger" onClick={close}>Descartar y cerrar</button></div>
+          </div>
+        )}
+      </>)}
     </>
   );
 }
