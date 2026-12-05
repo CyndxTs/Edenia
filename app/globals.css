@@ -104,3 +104,23 @@ body.still .bg i,body.still .bg::after{animation:none}
 .xbtn{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid #fff3;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}.xbtn:hover{border-color:var(--acc2)}
 .confirm{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,90vw);padding:20px;border-radius:14px;background:var(--card);border:1px solid #fff3;z-index:11;box-shadow:0 24px 50px -12px #000c}
 .confirm p{margin:8px 0 16px}.confirm .pact{justify-content:flex-end}
+
+/* cuentas, header y rutas */
+.top{display:flex;justify-content:space-between;align-items:center;max-width:1200px;margin:0 auto;padding:20px 24px}.top .brand{margin:0}
+.top nav{display:flex;align-items:center;gap:18px}.top nav a{margin:0}.top nav .btn{color:#fff;text-decoration:none}
+.land{min-height:calc(100vh - 82px)}
+.authbox{max-width:380px;margin:12vh auto;padding:24px}.authbox input{background:var(--card);color:inherit;border:1px solid #fff3;border-radius:10px;padding:9px 12px;font:inherit}
+.field.col{flex-direction:column;align-items:stretch;padding:10px 0}.field.col input{max-width:none;margin-top:6px}
+.ptabs{display:flex;gap:8px;margin-top:20px}.ptabs button{background:none;border:1px solid #fff3;color:inherit;border-radius:99px;padding:5px 14px;font:inherit;cursor:pointer}.ptabs button[aria-selected=true]{background:var(--c,var(--acc));border-color:var(--c,var(--acc))}
+
+/* landing llamativa */
+.land h1{font-size:clamp(2.8rem,7.2vw,6.4rem);letter-spacing:-.045em;line-height:.98}
+mark{background:linear-gradient(transparent 60%,var(--acc) 60% 90%,transparent 90%);color:inherit;padding:0 .08em}
+.copy>*{animation:rise .8s var(--ease) both}.copy>*:nth-child(2){animation-delay:.08s}.copy>*:nth-child(3){animation-delay:.16s}.copy>*:nth-child(4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+.search{padding:16px 22px;font-size:1.05rem;box-shadow:0 0 0 1px color-mix(in srgb,var(--acc2) 40%,transparent),0 18px 40px -18px var(--acc)}
+.btn:active{transform:scale(.97)}.top nav .ghost{padding:7px 16px}
+.ribbon{overflow:hidden;border-block:1px solid #fff2;padding:14px 0;font-size:13px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap}
+.ribbon div{display:inline-flex;gap:48px;animation:run 40s linear infinite}@keyframes run{to{transform:translateX(-50%)}}
+.notice{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--acc2) 15%,transparent);border:1px solid color-mix(in srgb,var(--acc2) 50%,transparent)}
+.err{color:#ff8a8a}.authbox .ghost.wide{margin:12px 0}

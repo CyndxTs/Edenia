@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import ProjIcon from "./ProjIcon";
+import Avatar from "./Avatar";
 import Logo from "./Logo";
 import { previewOf } from "@/services/users.service";
 import { PRESETS, FONTS, loadState, saveState, applyTheme, initial, type S, type St } from "@/lib/store";
@@ -17,7 +18,7 @@ function move<T extends { id: string }>(arr: T[], id: string, dir: -1 | 1, same:
   const c = [...arr]; [c[i], c[j]] = [c[j], c[i]]; return c;
 }
 
-export default function Portfolio({ user }: { user: User }) {
+export default function Portfolio({ user, isOwner = false }: { user: User; isOwner?: boolean }) {
   const [saved, setSaved] = useState<St>(initial(user));
   const [d, setD] = useState<St>(initial(user));
   const [open, setOpen] = useState(false);
@@ -54,13 +55,13 @@ export default function Portfolio({ user }: { user: User }) {
       <div className="wrap">
         <aside className="side">
           <a className="brand" href="/"><Logo size={26} />Edenia</a>
-          {user.avatar ? <img className="avatar" src={user.avatar} alt="" /> : <div className="avatar">{user.name[0]}</div>}
+          <Avatar name={user.name} seed={user.username} src={user.avatar} />
           <h1>{user.name}</h1>
           <p className="mut">{user.headline} · {user.location}</p>
           <p>{user.bio}</p>
           <div>{user.skills.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
           <p>{user.links.map((l) => <a key={l.label} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</p>
-          <button className="btn" onClick={() => (open ? tryClose() : setOpen(true))}>{open ? "Cerrar editor" : "Personalizar"}</button>
+          {isOwner && <button className="btn" onClick={() => (open ? tryClose() : setOpen(true))}>{open ? "Cerrar editor" : "Personalizar"}</button>}
         </aside>
         <main>
           {!projs.length && <p className="mut">Este usuario aún no publicó proyectos.</p>}
@@ -82,7 +83,7 @@ export default function Portfolio({ user }: { user: User }) {
                         <span className="tag">{TAGS[p.platform]}</span><span className="tag">{p.runtime === "cloud" ? "En la nube" : "En el dispositivo"}</span>
                         <p className="mut">{p.desc}</p>
                         <p className="acts">
-                          {p.live && <a className="btn" href={p.live} target="_blank" rel="noreferrer">Ver demo</a>}
+                          {p.live && <a className="btn" href={p.live} target="_blank" rel="noreferrer">Ver</a>}
                           {p.repo && <a href={p.repo} target="_blank" rel="noreferrer">Código</a>}
                         </p>
                       </div>
@@ -94,7 +95,7 @@ export default function Portfolio({ user }: { user: User }) {
           })}
         </main>
       </div>
-      {open && (<>
+      {isOwner && open && (<>
         <div className={"scrim" + (ask ? " dim" : "")} onClick={tryClose} />
         <div className="panel" role="dialog" aria-label="Editor">
           <header className="phead">
@@ -152,6 +153,11 @@ export default function Portfolio({ user }: { user: User }) {
                 <label className="field"><span>Sección</span><select value={p.section} onChange={(e) => upProj(p.id, { section: e.target.value })}>{secs.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
                 <label className="field"><span>Fuente del título</span><select value={p.font ?? ""} onChange={(e) => upProj(p.id, { font: e.target.value || undefined })}><option value="">Igual que el tema</option>{FONTS.map((f) => <option key={f}>{f}</option>)}</select></label>
                 <label className="field"><span>Color</span><input type="color" value={p.accent} onChange={(e) => upProj(p.id, { accent: e.target.value })} /></label>
+                <label className="field"><span>Icono junto al título</span><select value={p.iconMode ?? "auto"} onChange={(e) => upProj(p.id, { iconMode: e.target.value as "auto" | "none" })}><option value="auto">Automático (del sitio)</option><option value="none">Ninguno</option></select></label>
+                <div className="field col"><span>Rutas de la vista previa (máx. 3)</span>{[0, 1, 2].map((k) => { const ps = [0, 1, 2].map((j) => (p.previewPaths ?? ["/"])[j] ?? ""); return <input key={k} aria-label={"Ruta " + (k + 1)} placeholder={k ? "/otra-ruta" : "/"} value={ps[k]} onChange={(e) => upProj(p.id, { previewPaths: ps.map((x, j) => (j === k ? e.target.value : x)) })} />; })}</div>
+                <div className="field col"><span>Colores del sitio</span>
+                  <button className="ghost" disabled={!p.live} onClick={async () => { const r = await fetch("/api/palette?url=" + encodeURIComponent(p.live ?? "")).then((x) => x.json()).catch(() => ({ colors: [] })); upProj(p.id, { palette: r.colors }); }}>Extraer del sitio</button>
+                  <span className="sws">{(p.palette ?? []).map((c) => <button key={c} className="sw" title={c} aria-label={"Usar " + c} style={{ background: c }} onClick={() => upProj(p.id, { accent: c })} />)}</span></div>
               </div>
             ))}
           </div>

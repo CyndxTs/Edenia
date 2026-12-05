@@ -4,6 +4,7 @@ import { iconOf } from "@/services/users.service";
 import type { Project } from "@/services/types";
 export default function ProjIcon({ p, size = 22 }: { p: Project; size?: number }) {
   const [bad, setBad] = useState(false);
+  if (p.iconMode === "none") return null;
   const src = iconOf(p), st = { width: size, height: size };
   return src && !bad
     ? <img src={src} alt="" className="picon" style={st} onError={() => setBad(true)} />

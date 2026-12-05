@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { searchUsers } from "@/services/users.service";
 import type { User } from "@/services/types";
 import Logo from "./Logo";
+import SessionNav from "./SessionNav";
 
 const Bar = ({ w = "100%", h = 8 }: { w?: string; h?: number }) => <i className="bar" style={{ width: w, height: h }} />;
 const MockA = () => (
@@ -27,11 +28,15 @@ export default function Landing() {
   const [res, setRes] = useState<User[]>([]);
   useEffect(() => { if (!q.trim()) { setRes([]); return; } searchUsers(q).then(setRes); }, [q]);
   return (
+    <>
+    <header className="top">
+      <a className="brand" href="/"><Logo size={30} />Edenia</a>
+      <SessionNav />
+    </header>
     <main className="land">
       <section className="copy">
-        <a className="brand" href="/"><Logo size={34} />Edenia</a>
-        <h1>Tus proyectos, a la vista de quien abra tu enlace.</h1>
-        <p className="mut">Cada app con su vista previa, su demo y su código. Sin iniciar sesión para mirar.</p>
+        <h1>Tus proyectos,<br /><mark>a la vista</mark> de todos.</h1>
+        <p className="mut">Web, móvil, escritorio o consola: cada app con su vista previa, su sitio y su código, en un solo enlace.</p>
         <form className="searchform" onSubmit={(e) => { e.preventDefault(); if (res[0]) location.href = "/@" + res[0].username; }}>
           <label className="search">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -55,11 +60,12 @@ export default function Landing() {
             <figure className="slab" key={s.name} style={{ "--i": i, "--c": s.c } as CSSProperties}>
               {s.el}
               <img src={`/assets/landing/slab-${i + 1}.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} />
-              <figcaption>{s.name}</figcaption>
             </figure>
           ))}
         </div>
       </section>
     </main>
+    <div className="ribbon" aria-hidden><div>{Array.from({ length: 8 }, (_, k) => <span key={k}>Web · Móvil · Escritorio · Consola</span>)}</div></div>
+    </>
   );
 }
