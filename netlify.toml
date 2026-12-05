@@ -1,0 +1,4 @@
+[build.environment]
+  # These values are intentionally public: the brand name shown across the UI
+  # and the site's public URL (inlined by Next.js). Keep scanning everything else.
+  SECRETS_SCAN_OMIT_KEYS = "BREVO_SENDER_NAME,NEXT_PUBLIC_APP_URL"
