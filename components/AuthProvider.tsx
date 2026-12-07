@@ -1,17 +1,16 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import Logo from "./Logo";
 import Icon from "./Icon";
 import UsernameField from "./UsernameField";
 import PasswordInput from "./PasswordInput";
 
-type Step = "login" | "signup" | "code" | "complete";
+type Step = "login" | "otp" | "otp-code" | "signup" | "code";
 const Ctx = createContext<{ open: (m: "login" | "signup") => void }>({ open: () => {} });
 export const useAuth = () => useContext(Ctx);
-
-const G = (
+export const GoogleMark = (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
     <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -20,162 +19,157 @@ const G = (
   </svg>
 );
 const TITLE: Record<Step, [string, string]> = {
-  login: ["Bienvenido de vuelta", "Ingresa con tu correo o tu nombre de usuario."],
+  login: ["Bienvenido de vuelta", "Ingresa con tu correo o tu @usuario."],
+  otp: ["Ingresa con un código", "Te enviaremos un código de 6 dígitos a tu correo."],
+  "otp-code": ["Revisa tu correo", ""],
   signup: ["Crea tu cuenta", "Tu portafolio de proyectos, en un solo enlace."],
   code: ["Verifica tu correo", ""],
-  complete: ["Completa tu cuenta", "Elige tu nombre de usuario para terminar."],
 };
+const go = () => { location.href = "/continuar"; };
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const router = useRouter();
+  const path = usePathname();
   const { data: session } = authClient.useSession();
   const [step, setStep] = useState<Step>("login");
-  const [f, setF] = useState({ id: "", email: "", username: "", pw: "", code: "", terms: false });
+  const [f, setF] = useState({ id: "", email: "", username: "", pw: "", pw2: "", code: "", terms: false });
   const [unOk, setUnOk] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [restricted, setRestricted] = useState(true);
-  const [invited, setInvited] = useState<string | null>(null);
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
-  const su = session?.user as { username?: string | null; role?: string | null; email?: string } | undefined;
-  const needsComplete = !!su && !su.username && su.role !== "admin";
+  const su = session?.user as { username?: string | null; role?: string | null } | undefined;
 
-  const open = useCallback((m: "login" | "signup") => { setStep(m); setMsg(null); ref.current?.showModal(); }, []);
-  const close = () => { if (step !== "complete") ref.current?.close(); };
-  const done = () => { ref.current?.close(); setF({ id: "", email: "", username: "", pw: "", code: "", terms: false }); router.refresh(); };
-
+  const open = useCallback((m: "login" | "signup") => { setStep(m); setMsg(null); if (!ref.current?.open) ref.current?.showModal(); }, []);
   useEffect(() => {
-    const sp = new URLSearchParams(location.search), token = sp.get("invitacion");
+    const sp = new URLSearchParams(location.search);
     if (sp.get("ingresar")) open("login");
-    if (!token) return;
-    history.replaceState(null, "", location.pathname);
-    fetch("/api/invitations?token=" + encodeURIComponent(token)).then(async (r) => {
-      const j = await r.json().catch(() => null);
-      open("signup");
-      if (r.ok && j?.email) { setInvited(j.email); set({ email: j.email }); }
-      else setMsg({ text: j?.error ?? "La invitación no es válida.", bad: true });
-    }).catch(() => {});
+    const t = sp.get("invitacion");
+    if (t && location.pathname !== "/nueva-cuenta") location.replace("/nueva-cuenta?invitacion=" + encodeURIComponent(t)); // enlaces antiguos
   }, [open]);
-  useEffect(() => { if (needsComplete) { setStep("complete"); setMsg(null); ref.current?.showModal(); } }, [needsComplete]);
+  // Una cuenta de Google sin usuario todavía no está creada del todo: se termina en /nueva-cuenta.
+  useEffect(() => { if (su && !su.username && su.role !== "admin" && !path.startsWith("/nueva-cuenta")) location.replace("/nueva-cuenta"); }, [su, path]);
   useEffect(() => {
     if (step === "signup") fetch("/api/public-settings").then((r) => r.json()).then((j) => setRestricted(j.invite_only !== false)).catch(() => {});
   }, [step]);
 
-  async function sendCode(email: string) {
-    await authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
-  }
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setMsg(null);
-    if (f.pw.length < 8) return setMsg({ text: "La contraseña debe tener al menos 8 caracteres.", bad: true });
-    setBusy(true);
-    const up = step === "signup";
-    const r = up
-      ? await authClient.signUp.email({ email: f.email.trim(), password: f.pw, name: f.username, username: f.username })
-      : f.id.includes("@")
-        ? await authClient.signIn.email({ email: f.id.trim(), password: f.pw })
-        : await authClient.signIn.username({ username: f.id.trim().toLowerCase(), password: f.pw });
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setMsg(null); setBusy(true);
+    const id = f.id.trim();
+    const r = id.includes("@") ? await authClient.signIn.email({ email: id, password: f.pw }) : await authClient.signIn.username({ username: id.toLowerCase().replace(/^@/, ""), password: f.pw });
     setBusy(false);
     if (r.error) {
-      if (!up && /verif/i.test(r.error.message ?? "") && f.id.includes("@")) {
-        set({ email: f.id.trim() }); await sendCode(f.id.trim()); setStep("code");
+      if (/verif/i.test(r.error.message ?? "") && id.includes("@")) {
+        set({ email: id }); await authClient.emailOtp.sendVerificationOtp({ email: id, type: "email-verification" }); setStep("code");
         return setMsg({ text: "Tu correo aún no está verificado. Te enviamos un código." });
       }
-      return setMsg({ text: r.error.message || "No pudimos completar la operación. Revisa tus datos.", bad: true });
+      return setMsg({ text: r.error.message || "Correo, usuario o contraseña incorrectos.", bad: true });
     }
-    if (up) { setStep("code"); return setMsg(null); }
-    done();
+    go();
+  }
+  async function sendLoginCode(e?: React.FormEvent) {
+    e?.preventDefault(); setMsg(null); setBusy(true);
+    const r = await authClient.emailOtp.sendVerificationOtp({ email: f.email.trim(), type: "sign-in" });
+    setBusy(false);
+    if (r.error) return setMsg({ text: r.error.message || "No pudimos enviar el código.", bad: true });
+    setStep("otp-code"); setMsg(null);
+  }
+  async function loginWithCode(e: React.FormEvent) {
+    e.preventDefault(); setMsg(null); setBusy(true);
+    const r = await authClient.signIn.emailOtp({ email: f.email.trim(), otp: f.code });
+    setBusy(false);
+    if (r.error) return setMsg({ text: r.error.message || "El código no es correcto o ya venció.", bad: true });
+    go();
+  }
+  async function signup(e: React.FormEvent) {
+    e.preventDefault(); setMsg(null);
+    if (f.pw.length < 8) return setMsg({ text: "La contraseña debe tener al menos 8 caracteres.", bad: true });
+    if (f.pw !== f.pw2) return setMsg({ text: "Las contraseñas no coinciden.", bad: true });
+    setBusy(true);
+    const r = await authClient.signUp.email({ email: f.email.trim(), password: f.pw, name: f.username, username: f.username });
+    setBusy(false);
+    if (r.error) return setMsg({ text: r.error.message || "No pudimos crear la cuenta.", bad: true });
+    setStep("code"); setMsg(null);
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setMsg(null); setBusy(true);
-    const v = await authClient.emailOtp.verifyEmail({ email: f.email, otp: f.code });
+    const v = await authClient.emailOtp.verifyEmail({ email: f.email.trim(), otp: f.code });
     if (v.error) { setBusy(false); return setMsg({ text: v.error.message || "El código no es correcto o ya venció.", bad: true }); }
-    const s = await authClient.signIn.email({ email: f.email, password: f.pw });
+    const s = await authClient.signIn.email({ email: f.email.trim(), password: f.pw });
     setBusy(false);
     if (s.error) { setStep("login"); set({ id: f.email }); return setMsg({ text: "Correo verificado. Ya puedes ingresar." }); }
-    done();
-  }
-  async function complete(e: React.FormEvent) {
-    e.preventDefault(); setMsg(null); setBusy(true);
-    const r = await fetch("/api/account/complete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: f.username, terms: f.terms }) }).catch(() => null);
-    const j = await r?.json().catch(() => null);
-    setBusy(false);
-    if (!r?.ok) return setMsg({ text: j?.error ?? "No se pudo completar tu cuenta.", bad: true });
-    location.reload();
+    go();
   }
   async function google() {
     setMsg(null);
-    const r = await authClient.signIn.social({ provider: "google", callbackURL: location.href });
+    const r = await authClient.signIn.social({ provider: "google", callbackURL: "/continuar" });
     if (r?.error) setMsg({ text: r.error.message || "El ingreso con Google no está disponible todavía.", bad: true });
   }
 
   const [title, sub] = TITLE[step];
-  const terms = (
-    <label className="chk">
-      <input type="checkbox" checked={f.terms} onChange={(e) => set({ terms: e.target.checked })} />
-      <span>Acepto los <a href="/terminos" target="_blank">Términos y condiciones</a> y la <a href="/privacidad" target="_blank">Política de privacidad</a>.</span>
-    </label>
-  );
   const note = msg && <p role={msg.bad ? "alert" : "status"} className={"note" + (msg.bad ? " bad" : "")}>{msg.text}</p>;
+  const code = (onSubmit: (e: React.FormEvent) => void, label: string, resend: () => void) => (
+    <form className="mform" onSubmit={onSubmit}>
+      <input className="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus value={f.code}
+        onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} aria-label="Código de 6 dígitos" placeholder="000000" />
+      {note}
+      <button className="btn lg" disabled={busy || f.code.length !== 6}>{busy ? "Verificando…" : label}</button>
+      <button type="button" className="link center" onClick={resend}>Reenviar código</button>
+    </form>
+  );
 
   return (
     <Ctx.Provider value={{ open }}>
       {children}
-      <dialog ref={ref} className="modal" aria-labelledby="auth-t" onCancel={(e) => step === "complete" && e.preventDefault()}
-        onClick={(e) => e.target === ref.current && close()}>
+      <dialog ref={ref} className="modal" aria-labelledby="auth-t" onClick={(e) => e.target === ref.current && ref.current?.close()}>
         <div className="mbox">
-          {step !== "complete" && <button className="icon-btn mx" aria-label="Cerrar" onClick={close}><Icon n="x" /></button>}
+          <button className="icon-btn mx" aria-label="Cerrar" onClick={() => ref.current?.close()}><Icon n="x" /></button>
           <header className="mhead">
             <Logo size={40} />
             <h2 id="auth-t">{title}</h2>
-            <p>{step === "code" ? <>Escribe el código de 6 dígitos que enviamos a <b>{f.email}</b>.</> : sub}</p>
+            <p>{step === "code" || step === "otp-code" ? <>Escribe el código de 6 dígitos que enviamos a <b>{f.email}</b>.</> : sub}</p>
           </header>
 
-          {step === "code" && (
-            <form className="mform" onSubmit={verify}>
-              <input className="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus value={f.code}
-                onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} aria-label="Código de 6 dígitos" placeholder="000000" />
+          {step === "code" && code(verify, "Verificar y entrar", async () => { await authClient.emailOtp.sendVerificationOtp({ email: f.email.trim(), type: "email-verification" }); setMsg({ text: "Te enviamos un código nuevo." }); })}
+          {step === "otp-code" && code(loginWithCode, "Entrar", () => sendLoginCode())}
+
+          {step === "otp" && (
+            <form className="mform" onSubmit={sendLoginCode}>
+              <label className="fld">Correo<input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" required autoFocus /></label>
               {note}
-              <button className="btn lg" disabled={busy || f.code.length !== 6}>{busy ? "Verificando…" : "Verificar y entrar"}</button>
-              <button type="button" className="link center" onClick={async () => { await sendCode(f.email); setMsg({ text: "Te enviamos un código nuevo." }); }}>Reenviar código</button>
+              <button className="btn lg" disabled={busy}>{busy ? "Enviando…" : "Enviarme un código"}</button>
+              <button type="button" className="link center" onClick={() => { setStep("login"); setMsg(null); }}>Volver a ingresar con contraseña</button>
             </form>
           )}
 
-          {step === "complete" && (
-            <form className="mform" onSubmit={complete}>
-              <UsernameField value={f.username} onChange={(v) => set({ username: v })} onStatus={setUnOk} />
-              {terms}
+          {step === "login" && (
+            <form className="mform" onSubmit={login}>
+              <label className="fld">Correo o @usuario<input value={f.id} onChange={(e) => set({ id: e.target.value })} autoComplete="username" required autoFocus spellCheck={false} /></label>
+              <PasswordInput value={f.pw} onChange={(v) => set({ pw: v })} autoComplete="current-password" />
               {note}
-              <button className="btn lg" disabled={busy || !unOk || !f.terms}>{busy ? "Creando…" : "Crear mi cuenta"}</button>
-              <button type="button" className="link center" onClick={async () => { await authClient.signOut(); location.reload(); }}>Cancelar y salir</button>
-            </form>
-          )}
-
-          {(step === "login" || step === "signup") && (
-            <form className="mform" onSubmit={submit}>
-              {step === "signup" && invited && <p className="notice ok" role="note">Te invitaron con <b>{invited}</b>. Elige tu usuario y una contraseña.</p>}
-              {step === "signup" && restricted && !invited && (
-                <p className="notice" role="note">El registro está restringido a cuentas invitadas por el administrador mientras esta opción esté activada. Usa el correo al que llegó tu invitación.</p>
-              )}
-              {step === "signup" ? <>
-                <label className="fld">Correo<input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" required readOnly={!!invited && f.email === invited} /></label>
-                <UsernameField value={f.username} onChange={(v) => set({ username: v })} onStatus={setUnOk} />
-                <PasswordInput value={f.pw} onChange={(v) => set({ pw: v })} autoComplete="new-password" hint="Mínimo 8 caracteres." />
-                {terms}
-              </> : <>
-                <label className="fld">Correo o usuario<input value={f.id} onChange={(e) => set({ id: e.target.value })} autoComplete="username" required autoFocus spellCheck={false} /></label>
-                <PasswordInput value={f.pw} onChange={(v) => set({ pw: v })} autoComplete="current-password" />
-              </>}
-              {note}
-              <button className="btn lg" disabled={busy || (step === "signup" && (!unOk || !f.terms))}>
-                {busy ? "Un momento…" : step === "signup" ? "Crear cuenta" : "Ingresar"}
-              </button>
+              <button className="btn lg" disabled={busy}>{busy ? "Un momento…" : "Ingresar"}</button>
+              <button type="button" className="link center" onClick={() => { set({ email: f.id.includes("@") ? f.id : f.email }); setStep("otp"); setMsg(null); }}>Ingresar con un código por correo</button>
               <div className="or"><span>o</span></div>
-              <button type="button" className="ghost lg gbtn" onClick={google}>{G}Continuar con Google</button>
-              <p className="swap">
-                {step === "signup" ? "¿Ya tienes cuenta? " : "¿Todavía no tienes cuenta? "}
-                <button type="button" className="link" onClick={() => open(step === "signup" ? "login" : "signup")}>{step === "signup" ? "Ingresa" : "Regístrate"}</button>
-              </p>
+              <button type="button" className="ghost lg gbtn" onClick={google}>{GoogleMark}Continuar con Google</button>
+              <p className="swap">¿Todavía no tienes cuenta? <button type="button" className="link" onClick={() => open("signup")}>Regístrate</button></p>
+            </form>
+          )}
+
+          {step === "signup" && (
+            <form className="mform" onSubmit={signup}>
+              {restricted && <p className="notice" role="note">El registro está restringido a cuentas invitadas por el administrador mientras esta opción esté activada. Usa el correo al que llegó tu invitación.</p>}
+              <label className="fld">Correo<input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" required /></label>
+              <UsernameField value={f.username} onChange={(v) => set({ username: v })} onStatus={setUnOk} />
+              <PasswordInput value={f.pw} onChange={(v) => set({ pw: v })} autoComplete="new-password" hint="Mínimo 8 caracteres." />
+              <PasswordInput label="Confirma la contraseña" value={f.pw2} onChange={(v) => set({ pw2: v })} autoComplete="new-password"
+                hint={f.pw2 && f.pw !== f.pw2 ? "No coincide con la contraseña." : undefined} />
+              <label className="chk"><input type="checkbox" checked={f.terms} onChange={(e) => set({ terms: e.target.checked })} />
+                <span>Acepto los <a href="/terminos" target="_blank">Términos y condiciones</a> y la <a href="/privacidad" target="_blank">Política de privacidad</a>.</span></label>
+              {note}
+              <button className="btn lg" disabled={busy || !unOk || !f.terms || f.pw.length < 8 || f.pw !== f.pw2}>{busy ? "Un momento…" : "Crear cuenta"}</button>
+              <div className="or"><span>o</span></div>
+              <button type="button" className="ghost lg gbtn" onClick={google}>{GoogleMark}Continuar con Google</button>
+              <p className="swap">¿Ya tienes cuenta? <button type="button" className="link" onClick={() => open("login")}>Ingresa</button></p>
             </form>
           )}
         </div>

@@ -13,6 +13,7 @@ export default {
   async rewrites() {
     return [
       { source: "/user/@:username", destination: "/u/:username" },
+      { source: "/user/@:username/editor", destination: "/u/:username/editor" },
       { source: "/user/@:username/:project", destination: "/u/:username/:project" },
     ];
   },

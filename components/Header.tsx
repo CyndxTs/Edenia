@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { editorUrl } from "@/lib/paths";
 import { useAuth } from "./AuthProvider";
 import SearchBar from "./SearchBar";
 import Logo from "./Logo";
 import Icon from "./Icon";
-import { profileUrl } from "@/lib/paths";
 
 type U = { name?: string; username?: string | null; role?: string | null };
 export default function Header({ initial }: { initial: U | null }) {
@@ -17,7 +17,8 @@ export default function Header({ initial }: { initial: U | null }) {
   const box = useRef<HTMLDivElement>(null);
   // Mientras el cliente confirma la sesión se usa la del servidor: los botones correctos aparecen desde el primer render.
   const u = (isPending ? initial : (data?.user as U | undefined)) ?? null;
-  const search = path !== "/" && !path.startsWith("/buscar");
+  const admin = u?.role === "admin";
+  const search = !admin && path !== "/" && !path.startsWith("/buscar") && !path.startsWith("/nueva-cuenta");
 
   useEffect(() => {
     if (!menu) return;
@@ -31,20 +32,19 @@ export default function Header({ initial }: { initial: U | null }) {
   return (
     <header className="hdr">
       <div className="hdr-in">
-        <a className="brand" href="/" aria-label="Edenia, inicio"><Logo size={28} />Edenia</a>
-        {search && <div className="hdr-search"><SearchBar size="sm" /></div>}
+        <a className="brand" href={admin ? "/admin" : "/"} aria-label={admin ? "Edenia, administración" : "Edenia, inicio"}><Logo size={28} />Edenia</a>
+        <div className="hdr-mid">{search && <SearchBar size="sm" />}</div>
         <div className="hdr-end">
           {search && <a className="icon-btn hdr-search-m" href="/buscar" aria-label="Buscar usuarios"><Icon n="search" /></a>}
           {u ? (
             <div className="menu" ref={box}>
               <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-                <span className="mini" aria-hidden>{(u.name?.[0] ?? "?").toUpperCase()}</span><span className="who-n">{u.name}</span>
+                <span className="mini" aria-hidden>{(u.username?.[0] ?? u.name?.[0] ?? "?").toUpperCase()}</span><span className="who-n">{u.username ? "@" + u.username : u.name}</span>
               </button>
               {menu && (
                 <div className="drop" role="menu">
-                  {u.role === "admin" && <a role="menuitem" href="/admin"><Icon n="shield" />Administración</a>}
+                  {!admin && u.username && <a role="menuitem" href={editorUrl(u.username)}><Icon n="layout" />Mi portafolio</a>}
                   <a role="menuitem" href="/cuenta"><Icon n="user" />Mi cuenta</a>
-                  {u.role !== "admin" && u.username && <a role="menuitem" href={profileUrl(u.username)}><Icon n="layout" />Mi portafolio</a>}
                   <button role="menuitem" onClick={async () => { await authClient.signOut(); location.href = "/"; }}><Icon n="logout" />Cerrar sesión</button>
                 </div>
               )}

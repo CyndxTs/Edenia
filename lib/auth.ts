@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { pool } from "./db";
 import { codeEmail, sendMail } from "./mail";
 import { randomColor } from "./color";
+import { usernameRule } from "@/services/username";
 
 const SEED = !!process.env.EDENIA_SEED;
 const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -14,6 +15,10 @@ const COPY: Record<string, [string, string]> = {
   "forget-password": ["Cambia tu contraseña", "Escribe este código en Edenia para crear tu nueva contraseña."],
   "sign-in": ["Tu código para entrar", "Escribe este código en Edenia para ingresar."],
 };
+const cap = (u: string) => u[0].toUpperCase() + u.slice(1);
+
+// Altas por invitación: el correo ya está validado por el enlace, así que no se envía código.
+export const quietSignups = new Set<string>();
 
 export const auth = betterAuth({
   database: pool,
@@ -22,12 +27,13 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true, minPasswordLength: 8, requireEmailVerification: true }, // hash scrypt gestionado por Better Auth
   socialProviders: google,
   plugins: [
-    username(),
+    username({ maxUsernameLength: 20, usernameValidator: (u) => !usernameRule(u) }),
     admin({ bannedUserMessage: "Un administrador deshabilitó tu cuenta." }),
     emailOTP({
       otpLength: 6, expiresIn: 600, sendVerificationOnSignUp: true,
+      disableSignUp: true, // ingresar con código no crea cuentas nuevas
       async sendVerificationOTP({ email, otp, type }) {
-        if (SEED) return;
+        if (SEED || (type === "email-verification" && quietSignups.has(email.toLowerCase()))) return;
         const [title, intro] = COPY[type] ?? COPY["email-verification"];
         await sendMail(email, `${otp} es tu código de Edenia`, codeEmail(title, intro, otp));
       },
@@ -37,7 +43,8 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Solo por invitación mientras invite_only esté activo (también aplica a Google).
+        // Con "solo por invitación" activo, se necesita una invitación vigente (también con Google).
+        // Una invitación vigente permite registrarse aunque el registro esté abierto o cerrado.
         before: async (u) => {
           if (SEED) return;
           const s = await pool.query("select value from app_settings where key='invite_only'");
@@ -49,8 +56,8 @@ export const auth = betterAuth({
           if (SEED) return;
           await pool.query("update invitations set accepted_at=now() where email=$1 and accepted_at is null", [u.email]);
           const un = (u as { username?: string | null }).username;
-          // Con Google no hay usuario todavía: se pide en "Completa tu cuenta".
-          if (un) await pool.query("insert into profiles (auth_user_id, username, display_name, avatar_color) values ($1,$2,$3,$4) on conflict do nothing", [u.id, un, u.name || un, randomColor()]);
+          // Con Google aún no hay usuario: se elige en /nueva-cuenta y recién ahí se crea el perfil.
+          if (un) await pool.query("insert into profiles (auth_user_id, username, display_name, avatar_color) values ($1,$2,$3,$4) on conflict do nothing", [u.id, un, cap(un), randomColor()]);
         },
       },
     },

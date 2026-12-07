@@ -18,7 +18,7 @@ const date = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium" });
 
 // La BD entrega bloques de 30; la tabla muestra 10 por página y guarda en memoria todo lo traído.
 // Solo se vuelve a pedir al servidor al editar, al pulsar Actualizar, al buscar o al cambiar filtros.
-export default function UsersTab({ meId, initial }: { meId: string; initial: { items: AdminUser[]; hasMore: boolean } }) {
+export default function UsersTab({ meId, initial, canInvite }: { meId: string; initial: { items: AdminUser[]; hasMore: boolean }; canInvite: boolean }) {
   const [items, setItems] = useState(initial.items);
   const [more, setMore] = useState(initial.hasMore);
   const [page, setPage] = useState(0);
@@ -109,7 +109,7 @@ export default function UsersTab({ meId, initial }: { meId: string; initial: { i
           )}
         </div>
         <button className={"icon-btn bordered" + (busy ? " spin" : "")} aria-label="Actualizar la tabla" title="Actualizar" onClick={() => load(true)} disabled={busy}><Icon n="refresh" /></button>
-        <button className="btn uinvite" onClick={() => setInvite(true)}><Icon n="mail" s={16} />Invitar</button>
+        <button className="btn uinvite" disabled={!canInvite} title={canInvite ? "" : "Activa «Enviar enlaces de invitación» en Parámetros"} onClick={() => setInvite(true)}><Icon n="mail" s={16} />Invitar</button>
       </div>
 
       {msg && <p role={msg.bad ? "alert" : "status"} className={"note" + (msg.bad ? " bad" : "")}>{msg.text}</p>}
@@ -166,7 +166,7 @@ export default function UsersTab({ meId, initial }: { meId: string; initial: { i
 function InviteDialog({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState<Msg>(null);
-  const [res, setRes] = useState<{ link: string; sent: boolean; hours: number } | null>(null), [copied, setCopied] = useState(false);
+  const [res, setRes] = useState<{ sent: boolean; hours: number; to: string } | null>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null);
@@ -174,11 +174,11 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
     const j = await r?.json().catch(() => null);
     setBusy(false);
     if (!r?.ok) return setMsg({ text: j?.error ?? "No se pudo crear la invitación.", bad: true });
-    setRes(j);
+    setRes({ sent: j.sent, hours: j.hours, to: email.trim() });
   }
   return (
     <dialog ref={ref} className="modal" aria-labelledby="inv-t" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
-      <div className="mbox">
+      <div className="mbox inv">
         <button className="icon-btn mx" aria-label="Cerrar" onClick={() => ref.current?.close()}><Icon n="x" /></button>
         <header className="mhead left"><h2 id="inv-t">Invitar a alguien</h2><p>Recibirá un enlace para crear su cuenta con este correo.</p></header>
         {!res ? (
@@ -189,9 +189,13 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
           </form>
         ) : (
           <div className="mform">
-            <p role="status" className={"note" + (res.sent ? "" : " bad")}>{res.sent ? `Enviamos la invitación a ${email}. Vence en ${res.hours} horas.` : "La invitación se creó, pero el correo no salió. Comparte este enlace a mano:"}</p>
-            <div className="copyrow"><code>{res.link}</code><button className="ghost sm" onClick={async () => { await navigator.clipboard.writeText(res.link).catch(() => {}); setCopied(true); }}><Icon n={copied ? "check" : "copy"} s={15} />{copied ? "Copiado" : "Copiar"}</button></div>
-            <div className="row-end"><button className="ghost" onClick={() => { setRes(null); setEmail(""); setCopied(false); }}>Invitar a otra persona</button><button className="btn" onClick={() => ref.current?.close()}>Listo</button></div>
+            <p role="status" className={"note" + (res.sent ? "" : " bad")}>{res.sent
+              ? <>Enviamos la invitación a <b className="brk">{res.to}</b>. El enlace vence en {res.hours} horas.</>
+              : <>La invitación se creó, pero el correo a <b className="brk">{res.to}</b> no salió. Revisa la configuración de Brevo e inténtalo de nuevo.</>}</p>
+            <div className="row-end wrap">
+              <button className="ghost" onClick={() => { setRes(null); setEmail(""); }}>Invitar a otra persona</button>
+              <button className="btn" onClick={() => ref.current?.close()}>Listo</button>
+            </div>
           </div>
         )}
       </div>

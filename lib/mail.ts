@@ -12,7 +12,7 @@ export function codeEmail(title: string, intro: string, code: string) {
 export async function sendMail(to: string, subject: string, html: string) {
   // En desarrollo sin Brevo, el correo se muestra en la consola del servidor (códigos y enlaces incluidos).
   if (!process.env.BREVO_API_KEY && process.env.NODE_ENV !== "production") {
-    console.info(`[correo de prueba] para ${to} · ${subject}\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
+    console.info(`[correo de prueba] para ${to} · ${subject}\n${html.replace(/<a [^>]*href="([^"]+)"[^>]*>/g, " $1 ").replace(/&amp;/g, "&").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
     return;
   }
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {

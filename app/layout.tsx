@@ -4,7 +4,8 @@ import type { Metadata, Viewport } from "next";
 import AuthProvider from "@/components/AuthProvider";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import Void from "@/components/Void";
+import Backdrop from "@/components/Backdrop";
+import { BASE } from "@/lib/theme";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es">
       <body>
         <a className="skip" href="#contenido">Saltar al contenido</a>
-        <Void />
+        <Backdrop site bg={BASE.bg} accent={BASE.acc} />
         <AuthProvider>
           <Header initial={user} />
           <div className="page" id="contenido">{children}</div>

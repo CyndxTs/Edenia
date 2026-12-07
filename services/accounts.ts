@@ -1,12 +1,16 @@
 import { pool } from "@/lib/db";
-export const USERNAME = /^[a-z0-9_]{3,20}$/;
+export { usernameRule, USERNAME_MAX } from "./username";
+import { usernameRule } from "./username";
+
 // Fijos en el código: nadie puede tomarlos.
 export const RESERVED = new Set(["administrador", "admin", "administracion", "root", "soporte", "support", "api", "user", "users", "u",
-  "buscar", "cuenta", "terminos", "privacidad", "login", "signup", "registro", "assets", "edenia", "sistema", "null", "undefined"]);
+  "buscar", "cuenta", "terminos", "privacidad", "login", "signup", "registro", "assets", "edenia", "sistema", "editor", "nueva_cuenta",
+  "continuar", "recuperar", "null", "undefined"]);
 
 // Devuelve el motivo por el que no se puede usar, o null si está libre. selfId excluye al propio usuario.
 export async function usernameProblem(u: string, selfId?: string): Promise<string | null> {
-  if (!USERNAME.test(u)) return "Usa de 3 a 20 caracteres: minúsculas, números y guion bajo.";
+  const rule = usernameRule(u);
+  if (rule) return rule;
   if (RESERVED.has(u)) return "Ese nombre está reservado.";
   const t = await pool.query(
     `select 1 from "user" where lower(username)=$1 and id is distinct from $2::text

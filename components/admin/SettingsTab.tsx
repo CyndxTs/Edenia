@@ -10,8 +10,9 @@ const KEYS = Object.keys(SETTINGS) as SettingKey[];
 const fmt = (k: SettingKey, v: unknown) => (DEFS[k].kind === "bool" ? (v ? "Activado" : "Desactivado") : `${v}${DEFS[k].unit ? " " + DEFS[k].unit : ""}`);
 type Msg = { text: string; bad?: boolean } | null;
 
-export default function SettingsTab({ initial }: { initial: Settings }) {
-  const [base, setBase] = useState<Settings>(initial);   // lo último leído del servidor
+export default function SettingsTab({ initial, onSaved }: { initial: Settings; onSaved?: (s: Settings) => void }) {
+  const [base, setBase0] = useState<Settings>(initial);
+  const setBase = (s: Settings) => { setBase0(s); onSaved?.(s); };   // lo último leído del servidor
   const [draft, setDraft] = useState<Settings>(initial); // lo que el admin está editando
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
