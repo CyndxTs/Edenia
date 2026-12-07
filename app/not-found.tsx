@@ -1,3 +1,10 @@
-export default function NF() {
-  return <main style={{ padding: 48 }}><h1>No encontramos ese usuario</h1><p><a href="/">Buscar otro portafolio</a></p></main>;
+import SearchBar from "@/components/SearchBar";
+export default function NotFound() {
+  return (
+    <main className="narrow center-page">
+      <h1>No encontramos esta página</h1>
+      <p className="lead">Puede que el portafolio no exista, no esté publicado o haya cambiado de usuario. Búscalo por su nombre.</p>
+      <SearchBar />
+    </main>
+  );
 }

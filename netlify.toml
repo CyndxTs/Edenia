@@ -1,0 +1,3 @@
+# Valores públicos que el escaneo de secretos marca como falsos positivos.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "BREVO_SENDER_NAME,S3_REGION,S3_BUCKET,NEXT_PUBLIC_APP_URL"
