@@ -7,17 +7,19 @@ import Icon from "./Icon";
 import TagInput from "./TagInput";
 import ProjectDialog from "./ProjectDialog";
 import AppearancePopover from "./AppearancePopover";
+import AvatarCropper from "./AvatarCropper";
 import ConfirmDialog, { type Ask } from "./ConfirmDialog";
 import { previewOf } from "@/services/media";
 import { ff, FONTS, themeOf, themeVars } from "@/lib/theme";
 import { stable } from "@/lib/stable";
 import { LAYOUTS, PLATFORM, RUNTIME, type Layout, type OwnerState, type Portfolio as Doc, type Project, type Section } from "@/services/types";
+import { projectUrl } from "@/lib/paths";
 
 const uid = () => crypto.randomUUID();
 const swap = <T,>(a: T[], i: number, j: number) => { if (j < 0 || j >= a.length) return a; const c = [...a]; [c[i], c[j]] = [c[j], c[i]]; return c; };
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
-export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerState }) {
+export default function Portfolio({ data, owner, limits }: { data: Doc; owner?: OwnerState; limits?: { projects: number; sections: number } }) {
   const [doc, setDoc] = useState(data);
   const [saved, setSaved] = useState(data);
   const [pending, setPending] = useState(owner?.pending ?? false);
@@ -28,8 +30,11 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
   const [busy, setBusy] = useState<"" | "save" | "publish" | "avatar">("");
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [ask, setAsk] = useState<Ask>(null);
+  const [crop, setCrop] = useState<File | null>(null);
 
   const edit = !!owner && mode === "edit";
+  const maxP = Math.max(limits?.projects ?? 15, data.projects.length), maxS = Math.max(limits?.sections ?? 10, data.sections.length);
+  const fullP = doc.projects.length >= maxP, fullS = doc.sections.length >= maxS;
   const savedSig = useMemo(() => stable(saved), [saved]);
   const dirty = !!owner && stable(doc) !== savedSig;
   const t = themeOf(doc.theme);
@@ -97,9 +102,13 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
     setToast({ text: published ? "Publicaste la nueva versión." : "Tu portafolio ya es público y aparece en el buscador." });
     setPublished(true); setPending(false);
   }
-  async function uploadAvatar(f?: File) {
+  function pickAvatar(f?: File) {
     if (!f) return;
-    if (f.size > 3 * 1024 * 1024) return setToast({ text: "La imagen pesa más de 3 MB.", bad: true });
+    if (!f.type.startsWith("image/")) return setToast({ text: "Elige un archivo de imagen.", bad: true });
+    if (f.size > 25 * 1024 * 1024) return setToast({ text: "La imagen es demasiado grande (más de 25 MB).", bad: true });
+    setCrop(f);
+  }
+  async function uploadAvatar(f: File) {
     setBusy("avatar");
     const fd = new FormData(); fd.append("file", f);
     const r = await fetch("/api/avatar", { method: "POST", body: fd }).catch(() => null);
@@ -151,7 +160,7 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
               <div className="av-tools">
                 <label className="ghost sm">
                   <Icon n="upload" s={15} />{busy === "avatar" ? "Subiendo…" : doc.avatar ? "Cambiar foto" : "Subir foto"}
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => { uploadAvatar(e.target.files?.[0]); e.target.value = ""; }} />
+                  <input type="file" accept="image/*" hidden onChange={(e) => { pickAvatar(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
                 {doc.avatar && <button className="icon-btn" aria-label="Quitar foto" title="Quitar foto" onClick={removeAvatar}><Icon n="trash" s={16} /></button>}
               </div>
@@ -228,7 +237,7 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
                         <div className="body">
                           <h3 style={{ fontFamily: ff(p.font) }}>
                             <ProjIcon p={p} />
-                            {edit ? <span>{p.name}</span> : <a className="stretch" href={`/@${doc.username}/${p.slug}`}>{p.name}</a>}
+                            {edit ? <span>{p.name}</span> : <a className="stretch" href={projectUrl(doc.username, p.slug)}>{p.name}</a>}
                           </h3>
                           <p className="tags"><span className="tag">{PLATFORM[p.platform]}</span><span className="tag">{RUNTIME[p.runtime]}</span></p>
                           {p.desc && <p className="desc">{p.desc}</p>}
@@ -251,12 +260,16 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
                       </article>
                     );
                   })}
-                  {edit && <button className="add-tile" onClick={() => addProject(sec)}><Icon n="plus" s={22} /><span>Agregar proyecto</span></button>}
+                  {edit && (fullP
+                    ? <div className="add-tile off" role="note"><span>Llegaste al máximo de {maxP} proyectos.</span></div>
+                    : <button className="add-tile" onClick={() => addProject(sec)}><Icon n="plus" s={22} /><span>Agregar proyecto</span></button>)}
                 </div>
               </section>
             );
           })}
-          {edit && doc.sections.length > 0 && <button className="ghost add-sec" onClick={addSection}><Icon n="plus" s={16} />Agregar sección</button>}
+          {edit && doc.sections.length > 0 && (fullS
+            ? <p className="hint">Llegaste al máximo de {maxS} secciones.</p>
+            : <button className="ghost add-sec" onClick={addSection}><Icon n="plus" s={16} />Agregar sección</button>)}
         </main>
       </div>
 
@@ -265,6 +278,7 @@ export default function Portfolio({ data, owner }: { data: Doc; owner?: OwnerSta
           onClose={() => setEditing(null)} onDelete={() => askDeleteProject(editingP)} />
       )}
       <ConfirmDialog ask={ask} onClose={() => setAsk(null)} />
+      {crop && <AvatarCropper file={crop} onCancel={() => setCrop(null)} onDone={(f) => { setCrop(null); uploadAvatar(f); }} />}
       {toast && <div className={"toast" + (toast.bad ? " bad" : "")} role={toast.bad ? "alert" : "status"}><Icon n={toast.bad ? "x" : "check"} s={16} />{toast.text}</div>}
     </div>
   );

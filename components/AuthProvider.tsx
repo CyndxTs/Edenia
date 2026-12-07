@@ -36,6 +36,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [restricted, setRestricted] = useState(true);
+  const [invited, setInvited] = useState<string | null>(null);
   const set = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
   const su = session?.user as { username?: string | null; role?: string | null; email?: string } | undefined;
   const needsComplete = !!su && !su.username && su.role !== "admin";
@@ -44,7 +45,18 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const close = () => { if (step !== "complete") ref.current?.close(); };
   const done = () => { ref.current?.close(); setF({ id: "", email: "", username: "", pw: "", code: "", terms: false }); router.refresh(); };
 
-  useEffect(() => { if (new URLSearchParams(location.search).get("ingresar")) open("login"); }, [open]);
+  useEffect(() => {
+    const sp = new URLSearchParams(location.search), token = sp.get("invitacion");
+    if (sp.get("ingresar")) open("login");
+    if (!token) return;
+    history.replaceState(null, "", location.pathname);
+    fetch("/api/invitations?token=" + encodeURIComponent(token)).then(async (r) => {
+      const j = await r.json().catch(() => null);
+      open("signup");
+      if (r.ok && j?.email) { setInvited(j.email); set({ email: j.email }); }
+      else setMsg({ text: j?.error ?? "La invitación no es válida.", bad: true });
+    }).catch(() => {});
+  }, [open]);
   useEffect(() => { if (needsComplete) { setStep("complete"); setMsg(null); ref.current?.showModal(); } }, [needsComplete]);
   useEffect(() => {
     if (step === "signup") fetch("/api/public-settings").then((r) => r.json()).then((j) => setRestricted(j.invite_only !== false)).catch(() => {});
@@ -141,11 +153,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
           {(step === "login" || step === "signup") && (
             <form className="mform" onSubmit={submit}>
-              {step === "signup" && restricted && (
+              {step === "signup" && invited && <p className="notice ok" role="note">Te invitaron con <b>{invited}</b>. Elige tu usuario y una contraseña.</p>}
+              {step === "signup" && restricted && !invited && (
                 <p className="notice" role="note">El registro está restringido a cuentas invitadas por el administrador mientras esta opción esté activada. Usa el correo al que llegó tu invitación.</p>
               )}
               {step === "signup" ? <>
-                <label className="fld">Correo<input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" required /></label>
+                <label className="fld">Correo<input type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" required readOnly={!!invited && f.email === invited} /></label>
                 <UsernameField value={f.username} onChange={(v) => set({ username: v })} onStatus={setUnOk} />
                 <PasswordInput value={f.pw} onChange={(v) => set({ pw: v })} autoComplete="new-password" hint="Mínimo 8 caracteres." />
                 {terms}

@@ -57,7 +57,15 @@ export default function ProjectDialog({ p, sections, onChange, onClose, onDelete
           <fieldset className="pd-grp">
             <legend>Enlaces</legend>
             <label className="fld">Sitio web<input type="url" inputMode="url" value={p.live ?? ""} onChange={(e) => onChange({ live: e.target.value || undefined })} placeholder="https://mi-app.com" /></label>
-            <label className="fld">Repositorio<input type="url" inputMode="url" value={p.repo ?? ""} onChange={(e) => onChange({ repo: e.target.value || undefined })} placeholder="https://github.com/usuario/repo" /><span className="hint">Opcional. Las versiones descargables (APK, instaladores) van en sus releases.</span></label>
+            <div className="fld">
+              <label htmlFor="pd-repo">Repositorio</label>
+              <div className="in-act">
+                <input id="pd-repo" type="url" inputMode="url" value={p.repo ?? ""} onChange={(e) => onChange({ repo: e.target.value || undefined })} placeholder="https://github.com/usuario/repo" />
+                <button type="button" className="ghost" disabled={!/github\.com\/[^/\s]+\/[^/\s]+/i.test(p.repo ?? "") || !!busy} onClick={importReadme}
+                  title="Trae el README.md de este repositorio"><Icon n="github" s={16} />{busy === "readme" ? "Importando…" : "Importar README"}</button>
+              </div>
+              <span className="hint">Opcional. Las versiones descargables (APK, instaladores) van en sus releases.</span>
+            </div>
             <div className="fld">Rutas de la vista previa
               <div className="g3">{paths.map((v, i) => (
                 <input key={i} aria-label={"Ruta " + (i + 1)} value={v} placeholder={i ? "/otra-ruta" : "/"}
@@ -87,10 +95,9 @@ export default function ProjectDialog({ p, sections, onChange, onClose, onDelete
                 <button type="button" role="tab" aria-selected={tab === "write"} onClick={() => setTab("write")}>Escribir</button>
                 <button type="button" role="tab" aria-selected={tab === "view"} onClick={() => setTab("view")}>Vista previa</button>
               </div>
-              <button type="button" className="ghost sm" disabled={!p.repo || !!busy} onClick={importReadme}><Icon n="github" s={16} />{busy === "readme" ? "Importando…" : "Importar de GitHub"}</button>
             </div>
             {tab === "write"
-              ? <textarea className="mono-ta" rows={12} value={p.readme} onChange={(e) => onChange({ readme: e.target.value })} placeholder="# Mi proyecto&#10;&#10;Escribe en Markdown o impórtalo desde GitHub." aria-label="README en Markdown" />
+              ? <textarea className="mono-ta" rows={12} value={p.readme} onChange={(e) => onChange({ readme: e.target.value })} placeholder="# Mi proyecto&#10;&#10;Escribe en Markdown o importa el README desde el campo Repositorio." aria-label="README en Markdown" />
               : <div className="md-box">{p.readme ? <Markdown md={p.readme} /> : <p className="hint">Aún no hay README.</p>}</div>}
           </fieldset>
           {msg && <p role={msg.bad ? "alert" : "status"} className={"note" + (msg.bad ? " bad" : "")}>{msg.text}</p>}

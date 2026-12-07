@@ -6,7 +6,7 @@ create table profiles (
   id uuid primary key default gen_random_uuid(),
   auth_user_id text unique not null references "user"(id) on delete cascade,
   username citext unique not null check (username::text ~ '^[a-z0-9_]{3,20}$'),
-  is_active boolean not null default true,             -- el usuario puede deshabilitar su cuenta
+  is_active boolean not null default true,             -- el propio usuario puede ocultar su cuenta
   display_name text not null,
   headline text not null default '', bio text not null default '', location text not null default '',
   avatar_key text, avatar_color text,                  -- sin foto: inicial sobre avatar_color
@@ -19,6 +19,7 @@ create table profiles (
 );
 create table username_history (old_username citext primary key, profile_id uuid not null references profiles on delete cascade, changed_at timestamptz not null default now());
 create table invitations (
+  -- token_hash: sha256 del token del enlace; el registro se valida por correo
   id uuid primary key default gen_random_uuid(),
   email citext not null, token_hash text not null, invited_by text references "user"(id) on delete set null,
   expires_at timestamptz not null, accepted_at timestamptz, created_at timestamptz not null default now()
@@ -46,8 +47,7 @@ create table project_media (
 );
 create table app_settings (key text primary key, value jsonb not null);
 insert into app_settings values
-  ('invite_only','true'), ('max_projects','20'), ('max_storage_mb_per_user','100'), ('max_file_mb','10'),
-  ('reserved_usernames','["administrador","admin","api","login","signup","u","assets","buscar","cuenta","terminos","privacidad"]'), ('maintenance','false');
+  ('invite_only','true'), ('invitation_hours','24'), ('max_projects','15'), ('max_sections','10');
 
 create index on profiles using gin ((username::text) gin_trgm_ops);
 create index on profiles using gin ((published_data->>'name') gin_trgm_ops);

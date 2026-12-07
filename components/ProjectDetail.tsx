@@ -7,6 +7,7 @@ import Markdown from "./Markdown";
 import { pathsOf, previewOf } from "@/services/media";
 import { ff, themeOf, themeVars } from "@/lib/theme";
 import { PLATFORM, RUNTIME, type Portfolio, type Project } from "@/services/types";
+import { profileUrl } from "@/lib/paths";
 
 export default function ProjectDetail({ doc, p, draft }: { doc: Portfolio; p: Project; draft?: boolean }) {
   const [i, setI] = useState(0);
@@ -15,7 +16,7 @@ export default function ProjectDetail({ doc, p, draft }: { doc: Portfolio; p: Pr
     <div className="pf" style={{ ...themeVars(t), "--c": p.accent } as CSSProperties} data-anim={t.animate ? "on" : "off"}>
       <div className="pf-bg" aria-hidden><i /><i /><i /></div>
       <main className="detail">
-        <a className="back" href={"/@" + doc.username}><Icon n="back" s={16} />{doc.name || doc.username}</a>
+        <a className="back" href={profileUrl(doc.username)}><Icon n="back" s={16} />{doc.name || doc.username}</a>
         {draft && <p className="note">Estás viendo tu borrador. Lo que cambies aquí se hace público al pulsar «Publicar perfil».</p>}
         <header className="d-head">
           <h1 style={{ fontFamily: ff(p.font) }}><ProjIcon p={p} size={44} />{p.name}</h1>

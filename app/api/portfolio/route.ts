@@ -3,19 +3,25 @@ import { getSession } from "@/lib/session";
 import { pool } from "@/lib/db";
 import { Bad, cleanPortfolio } from "@/services/clean";
 import { slugify } from "@/services/media";
+import { getSettings } from "@/services/settings";
 
 // Guarda el borrador completo del dueño en una transacción.
 export async function PUT(req: NextRequest) {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: "Tu sesión terminó. Ingresa de nuevo para guardar." }, { status: 401 });
+  if (s.user.role === "admin") return NextResponse.json({ error: "Las cuentas de administración no tienen portafolio." }, { status: 403 });
   const prof = (await pool.query("select id, username from profiles where auth_user_id=$1", [s.user.id])).rows[0];
   if (!prof) return NextResponse.json({ error: "Tu cuenta no tiene portafolio." }, { status: 404 });
 
   let c: ReturnType<typeof cleanPortfolio>;
   try { c = cleanPortfolio(await req.json(), prof.username); }
   catch (e) { return NextResponse.json({ error: e instanceof Bad ? e.message : "Los datos no son válidos." }, { status: 400 }); }
-  const max = Number((await pool.query("select value from app_settings where key='max_projects'")).rows[0]?.value ?? 20);
-  if (c.projects.length > max) return NextResponse.json({ error: `Puedes tener hasta ${max} proyectos.` }, { status: 400 });
+  // Si un admin baja el límite, quien ya tenía más conserva lo suyo pero no puede sumar.
+  const [cfg, cnt] = await Promise.all([getSettings(), pool.query(
+    "select (select count(*) from projects where profile_id=$1)::int p, (select count(*) from sections where profile_id=$1)::int s", [prof.id])]);
+  const maxP = Math.max(cfg.max_projects, cnt.rows[0].p), maxS = Math.max(cfg.max_sections, cnt.rows[0].s);
+  if (c.projects.length > maxP) return NextResponse.json({ error: `Puedes tener hasta ${cfg.max_projects} proyectos.` }, { status: 400 });
+  if (c.sections.length > maxS) return NextResponse.json({ error: `Puedes tener hasta ${cfg.max_sections} secciones.` }, { status: 400 });
 
   const db = await pool.connect();
   try {

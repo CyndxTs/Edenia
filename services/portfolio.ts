@@ -11,10 +11,13 @@ const mapProject = (x: Row): Project => ({
   repo: opt(x.repo_url), live: opt(x.live_url), font: opt(x.title_font), previewPaths: x.preview_paths, iconMode: x.icon_mode, palette: x.palette,
 });
 
+const WITH_USER = `select p.*, u.role, coalesce(u.banned, false) as banned from profiles p join "user" u on u.id = p.auth_user_id`;
 export const profileByUsername = async (u: string): Promise<Row | undefined> =>
-  (await pool.query("select * from profiles where username=$1", [u.toLowerCase()])).rows[0];
+  (await pool.query(`${WITH_USER} where p.username=$1`, [u.toLowerCase()])).rows[0];
+// Lo que ve un visitante: publicado, activo, no deshabilitado por un admin y no administrador.
+export const isPublic = (r: Row) => r.is_published && r.is_active && !r.banned && r.role !== "admin" && !!r.published_data;
 export const profileByUser = async (authUserId: string): Promise<Row | undefined> =>
-  (await pool.query("select * from profiles where auth_user_id=$1", [authUserId])).rows[0];
+  (await pool.query(`${WITH_USER} where p.auth_user_id=$1`, [authUserId])).rows[0];
 
 // Borrador: lo que el dueño edita. Lo ven solo él y la versión publicada se toma de aquí.
 export async function loadDraft(p: Row): Promise<Portfolio> {
@@ -40,12 +43,12 @@ export async function oldUsernameTarget(u: string): Promise<string | undefined> 
 export async function searchProfiles(q: string, block = 0): Promise<{ items: Hit[]; hasMore: boolean }> {
   const like = q.replace(/[\\%_]/g, "\\$&") + "%";
   const r = await pool.query(
-    `select username::text as username, published_data->>'name' as name, coalesce(published_data->>'headline','') as headline,
-            published_data->>'avatar' as avatar, coalesce(published_data->>'avatarColor', avatar_color, '#5b3df5') as "avatarColor"
-       from profiles
-      where is_published and is_active and published_data is not null
-        and (username::text % $1 or (published_data->>'name') % $1 or username::text ilike $3 or (published_data->>'name') ilike $3)
-      order by greatest(similarity(username::text, $1), similarity(published_data->>'name', $1)) desc, username
+    `select p.username::text as username, p.published_data->>'name' as name, coalesce(p.published_data->>'headline','') as headline,
+            p.published_data->>'avatar' as avatar, coalesce(p.published_data->>'avatarColor', p.avatar_color, '#5b3df5') as "avatarColor"
+       from profiles p join "user" u on u.id = p.auth_user_id
+      where p.is_published and p.is_active and p.published_data is not null and not coalesce(u.banned, false) and u.role is distinct from 'admin'
+        and (p.username::text % $1 or (p.published_data->>'name') % $1 or p.username::text ilike $3 or (p.published_data->>'name') ilike $3)
+      order by greatest(similarity(p.username::text, $1), similarity(p.published_data->>'name', $1)) desc, p.username
       limit 31 offset $2`,
     [q, block * 30, like],
   );

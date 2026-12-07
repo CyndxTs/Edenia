@@ -29,7 +29,7 @@ export default function AccountPanel(p: Props) {
     const j = await r?.json().catch(() => null);
     setBusy("");
     if (!r?.ok) return setUnMsg({ text: j?.error ?? "No se pudo cambiar el usuario.", bad: true });
-    setUnMsg({ text: `Listo. Tu enlace ahora es edenia/@${j.username} y el anterior redirige aquí.` }); setUnOk(false);
+    setUnMsg({ text: `Listo. Tu enlace ahora es edenia/user/@${j.username} y el anterior redirige aquí.` }); setUnOk(false);
   }
   async function sendCode() {
     setBusy("pw"); setPwMsg(null);
@@ -59,7 +59,7 @@ export default function AccountPanel(p: Props) {
     setBusy("");
     if (!r?.ok) return setStMsg({ text: "No se pudo actualizar la cuenta.", bad: true });
     setActive(next);
-    setStMsg({ text: next ? "Cuenta reactivada. Publica tu perfil cuando quieras volver a aparecer." : "Cuenta deshabilitada. Tu portafolio ya no es visible." });
+    setStMsg({ text: next ? "Cuenta reactivada. Tu portafolio vuelve a verse." : "Cuenta deshabilitada. Tu portafolio ya no es visible." });
   }
 
   return (
@@ -119,8 +119,8 @@ export default function AccountPanel(p: Props) {
         <section className={"panel" + (active ? " danger-zone" : "")}>
           <h2>{active ? "Deshabilitar cuenta" : "Cuenta deshabilitada"}</h2>
           <p className="sub">{active
-            ? "Tu portafolio dejará de ser visible y saldrá del buscador. Tus datos se conservan y puedes reactivarla cuando quieras."
-            : "Tu portafolio no es visible. Al reactivarla, vuelve como borrador hasta que lo publiques."}</p>
+            ? "Tu portafolio dejará de verse y saldrá del buscador. No se borra nada: al reactivarla vuelve tal como estaba."
+            : "Tu portafolio está oculto. Al reactivarla vuelve a verse tal como estaba publicado."}</p>
           <Note m={stMsg} />
           {active
             ? <button className="danger" disabled={busy === "st"} onClick={() => setAsk({ title: "¿Deshabilitar tu cuenta?", text: "Tu portafolio dejará de ser público de inmediato.", yes: "Deshabilitar", onYes: () => setStatus(false) })}>Deshabilitar cuenta</button>

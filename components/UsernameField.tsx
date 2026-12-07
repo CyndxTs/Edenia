@@ -18,7 +18,7 @@ export default function UsernameField({ value, onChange, onStatus, current, labe
   return (
     <label className="fld">{label}
       <span className="pre-in"><span aria-hidden>@</span><input value={value} onChange={(e) => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))} autoComplete="username" maxLength={20} required spellCheck={false} /></span>
-      <span className={"hint" + (hint.ok === true ? " ok" : hint.ok === false ? " bad" : "")} aria-live="polite">{hint.text || "Será tu enlace: edenia/@" + (value || "usuario")}</span>
+      <span className={"hint" + (hint.ok === true ? " ok" : hint.ok === false ? " bad" : "")} aria-live="polite">{hint.text || "Tu enlace será edenia/user/@" + (value || "usuario")}</span>
     </label>
   );
 }

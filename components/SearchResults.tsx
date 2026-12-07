@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Avatar from "./Avatar";
 import type { Hit } from "@/services/types";
+import { profileUrl } from "@/lib/paths";
 
 // La BD entrega bloques de 30; aquí se muestran de 10 en 10 y todo lo traído queda en memoria.
 export default function SearchResults({ q, initial }: { q: string; initial: { items: Hit[]; hasMore: boolean } }) {
@@ -34,7 +35,7 @@ export default function SearchResults({ q, initial }: { q: string; initial: { it
       <ul className="hits">
         {items.slice(page * 10, page * 10 + 10).map((h) => (
           <li key={h.username}>
-            <a href={"/@" + h.username}>
+            <a href={profileUrl(h.username)}>
               <Avatar name={h.name} color={h.avatarColor} src={h.avatar} size={48} />
               <span className="hit-t"><b>{h.name}</b><span className="hit-u">@{h.username}</span><span className="hit-h">{h.headline || "Sin descripción todavía"}</span></span>
             </a>

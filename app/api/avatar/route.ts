@@ -6,7 +6,7 @@ import { BUCKET, s3 } from "@/lib/s3";
 import { avatarUrl } from "@/services/media";
 import { profileByUser } from "@/services/portfolio";
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 // Borra la foto anterior salvo que la versión publicada todavía la use.
 async function dropOld(key: string | null, published: { avatar?: string } | null) {
@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
   const f = (await req.formData().catch(() => null))?.get("file");
   if (!(f instanceof File)) return NextResponse.json({ error: "Elige una imagen." }, { status: 400 });
   const ext = EXT[f.type];
-  if (!ext) return NextResponse.json({ error: "Usa una imagen PNG, JPG, WEBP o GIF." }, { status: 400 });
-  if (f.size > 3 * 1024 * 1024) return NextResponse.json({ error: "La imagen pesa más de 3 MB." }, { status: 400 });
+  if (!ext) return NextResponse.json({ error: "Usa una imagen PNG, JPG o WEBP." }, { status: 400 });
+  if (f.size > 5 * 1024 * 1024) return NextResponse.json({ error: "La imagen pesa más de 5 MB." }, { status: 400 });
   const key = `avatars/${p.id}/${Date.now()}.${ext}`;
   try {
     await s3().send(new PutObjectCommand({ Bucket: BUCKET(), Key: key, Body: Buffer.from(await f.arrayBuffer()), ContentType: f.type }));

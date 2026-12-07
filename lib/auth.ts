@@ -23,7 +23,7 @@ export const auth = betterAuth({
   socialProviders: google,
   plugins: [
     username(),
-    admin(),
+    admin({ bannedUserMessage: "Un administrador deshabilitó tu cuenta." }),
     emailOTP({
       otpLength: 6, expiresIn: 600, sendVerificationOnSignUp: true,
       async sendVerificationOTP({ email, otp, type }) {
@@ -41,7 +41,7 @@ export const auth = betterAuth({
         before: async (u) => {
           if (SEED) return;
           const s = await pool.query("select value from app_settings where key='invite_only'");
-          if (s.rows[0]?.value === false) return;
+          if (s.rows[0] && s.rows[0].value === false) return;
           const ok = await pool.query("select 1 from invitations where email=$1 and accepted_at is null and expires_at>now()", [u.email]);
           if (!ok.rowCount) throw new APIError("FORBIDDEN", { message: "El registro está restringido a cuentas invitadas por el administrador." });
         },

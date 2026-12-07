@@ -7,6 +7,7 @@ import { loadDraft, profileByUser } from "@/services/portfolio";
 export async function POST() {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: "Ingresa para publicar." }, { status: 401 });
+  if (s.user.role === "admin") return NextResponse.json({ error: "Las cuentas de administración no tienen portafolio." }, { status: 403 });
   const p = await profileByUser(s.user.id);
   if (!p) return NextResponse.json({ error: "Tu cuenta no tiene portafolio." }, { status: 404 });
   if (!p.is_active) return NextResponse.json({ error: "Reactiva tu cuenta para publicar." }, { status: 409 });

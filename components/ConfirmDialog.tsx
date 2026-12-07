@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-export type Ask = { title: string; text: string; yes: string; onYes: () => void } | null;
+export type Ask = { title: string; text: string; yes: string; onYes: () => void; tone?: "danger" | "normal" } | null;
 export default function ConfirmDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (ask) ref.current?.showModal(); else ref.current?.close(); }, [ask]);
@@ -12,7 +12,7 @@ export default function ConfirmDialog({ ask, onClose }: { ask: Ask; onClose: () 
           <p>{ask.text}</p>
           <div className="row-end">
             <button className="ghost" autoFocus onClick={onClose}>Cancelar</button>
-            <button className="danger" onClick={() => { ask.onYes(); onClose(); }}>{ask.yes}</button>
+            <button className={ask.tone === "normal" ? "btn" : "danger"} onClick={() => { ask.onYes(); onClose(); }}>{ask.yes}</button>
           </div>
         </div>
       )}

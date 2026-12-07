@@ -11,6 +11,11 @@ Next.js 15 · Better Auth · Neon (Postgres + Storage S3) · Brevo · Netlify
     npm run seed           # BORRA la base y crea administrador y cyndxts
     npm run dev
 
+## Rutas
+- `/user/@usuario` portafolio · `/user/@usuario/proyecto` detalle
+- `/admin` administración (solo administradores; para el resto responde 404)
+- `/cuenta` mi cuenta · `/buscar` búsqueda
+
 ## Estructura
 - `app/` páginas y rutas de API
 - `components/` interfaz

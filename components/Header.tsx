@@ -6,14 +6,17 @@ import { useAuth } from "./AuthProvider";
 import SearchBar from "./SearchBar";
 import Logo from "./Logo";
 import Icon from "./Icon";
+import { profileUrl } from "@/lib/paths";
 
-export default function Header() {
+type U = { name?: string; username?: string | null; role?: string | null };
+export default function Header({ initial }: { initial: U | null }) {
   const { data, isPending } = authClient.useSession();
   const { open } = useAuth();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const u = data?.user as { name?: string; username?: string | null; role?: string | null } | undefined;
+  // Mientras el cliente confirma la sesión se usa la del servidor: los botones correctos aparecen desde el primer render.
+  const u = (isPending ? initial : (data?.user as U | undefined)) ?? null;
   const search = path !== "/" && !path.startsWith("/buscar");
 
   useEffect(() => {
@@ -32,15 +35,16 @@ export default function Header() {
         {search && <div className="hdr-search"><SearchBar size="sm" /></div>}
         <div className="hdr-end">
           {search && <a className="icon-btn hdr-search-m" href="/buscar" aria-label="Buscar usuarios"><Icon n="search" /></a>}
-          {isPending ? <span className="hdr-ph" aria-hidden /> : u ? (
+          {u ? (
             <div className="menu" ref={box}>
               <button className="who" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
                 <span className="mini" aria-hidden>{(u.name?.[0] ?? "?").toUpperCase()}</span><span className="who-n">{u.name}</span>
               </button>
               {menu && (
                 <div className="drop" role="menu">
+                  {u.role === "admin" && <a role="menuitem" href="/admin"><Icon n="shield" />Administración</a>}
                   <a role="menuitem" href="/cuenta"><Icon n="user" />Mi cuenta</a>
-                  {u.role !== "admin" && u.username && <a role="menuitem" href={"/@" + u.username}><Icon n="layout" />Mi portafolio</a>}
+                  {u.role !== "admin" && u.username && <a role="menuitem" href={profileUrl(u.username)}><Icon n="layout" />Mi portafolio</a>}
                   <button role="menuitem" onClick={async () => { await authClient.signOut(); location.href = "/"; }}><Icon n="logout" />Cerrar sesión</button>
                 </div>
               )}

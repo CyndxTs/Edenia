@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from "next";
 import AuthProvider from "@/components/AuthProvider";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import Void from "@/components/Void";
+import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: { default: "Edenia · tus proyectos, a la vista de todos", template: "%s · Edenia" },
@@ -11,14 +13,16 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#060b1a", colorScheme: "dark" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const s = await getSession();
+  const user = s ? { name: s.user.name, username: s.user.username ?? null, role: s.user.role ?? null } : null;
   return (
     <html lang="es">
       <body>
         <a className="skip" href="#contenido">Saltar al contenido</a>
-        <div className="bg" aria-hidden><i /><i /><i /></div>
+        <Void />
         <AuthProvider>
-          <Header />
+          <Header initial={user} />
           <div className="page" id="contenido">{children}</div>
           <Footer />
         </AuthProvider>
