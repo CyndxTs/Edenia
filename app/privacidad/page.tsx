@@ -1,5 +1,6 @@
 export const metadata = { title: "Política de privacidad" };
-const contact = () => (process.env.BREVO_SENDER_EMAIL ? `Escríbenos a ${process.env.BREVO_SENDER_EMAIL}.` : "Usa el correo de contacto del administrador del sitio.");
+// Correo público de contacto (no el remitente de Brevo, que es configuración privada).
+const contact = () => (process.env.NEXT_PUBLIC_CONTACT_EMAIL ? `Escríbenos a ${process.env.NEXT_PUBLIC_CONTACT_EMAIL}.` : "Usa el correo de contacto del administrador del sitio.");
 export default function P() {
   return (
     <main className="narrow legal">
